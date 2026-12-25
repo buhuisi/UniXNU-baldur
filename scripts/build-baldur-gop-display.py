@@ -831,12 +831,15 @@ OSDefineOperatorMethods(NativeLegacyDisplay)'''
          '            printf("BALDUR GopDisplay: direct pipe fallback VIG0+VIG1 boot=%08x..%08x\\n",bootBase,bootEnd);\n'
          '        }\n'
          '    }\n'),
-        ('        if(mode<2 || !&native_ufs_dpu_map || !&native_ufs_dpu_state || !(native_ufs_dpu_state>>31) || !primary)return;\n',
+        ('        if(mode<2 || !&native_ufs_dpu_map || !&native_ufs_dpu_state || !(native_ufs_dpu_state>>31) || !primary) {\n'
+         '            publishOneLayer();removeProperty("IOMFBDisableFlip");return;\n'
+         '        }\n',
          '        if(mode<2 || !&native_ufs_dpu_map || !&native_ufs_dpu_state || !(native_ufs_dpu_state>>31) || !primary) {\n'
          '            printf("BALDUR GopDisplay: direct refused mode=%u map=%d state=%d armed=%d primary=%d dpu_state=%08x\\n",\n'
          '                   mode,(&native_ufs_dpu_map)?1:0,(&native_ufs_dpu_state)?1:0,\n'
          '                   (&native_ufs_dpu_state)?((native_ufs_dpu_state>>31)?1:0):0,primary?1:0,\n'
          '                   (&native_ufs_dpu_state)?(unsigned)native_ufs_dpu_state:0U);\n'
+         '            publishOneLayer();removeProperty("IOMFBDisableFlip");\n'
          '            return;\n'
          '        }\n'
          '        printf("BALDUR GopDisplay: direct armed mode=%u dpu_state=%08x primary=%d\\n",\n'
@@ -850,8 +853,8 @@ OSDefineOperatorMethods(NativeLegacyDisplay)'''
          '        __atomic_store_n(&gDirectDisplay,this,__ATOMIC_RELEASE);\n'
          '        printf("BALDUR GopDisplay: direct live mdp=%p pages=%p pipes=%u mask=%08x ctls=%u\\n",\n'
          '               (void *)mdp,(void *)directPages,tbDirectPipeCount,tbDirectFlushMask,tbDirectCtlCount);\n'),
-        ('        if(!mdpMap || !directPages || !addedLatch) {\n',
-         '        if(!mdpMap || !directPages || !addedLatch) {\n'
+        ('        if(!mdpMap || !addedLatch) {\n',
+         '        if(!mdpMap || !addedLatch) {\n'
          '            printf("BALDUR GopDisplay: direct setup failed mdp=%d pages=%d latch=%d fence=%d\\n",\n'
          '                   mdpMap?1:0,directPages?1:0,latchTimer?1:0,fenceTimer?1:0);\n'),
         ('        for(uint32_t vig:kVig){mdp[(vig+0x14)/4]=iova;mdp[(vig+0x24)/4]=effStride&0xffff;}\n'
@@ -870,8 +873,12 @@ OSDefineOperatorMethods(NativeLegacyDisplay)'''
          '        bool pending=(flush&0x3)!=0;\n',
          '        const uint32_t flush=mdp[tbDirectCtlFlush[0]/4u];\n'
          '        bool pending=(flush&tbDirectFlushMask)!=0;\n'),
-        ('        flip(kBootIova,kBootStride);directBoot=true;shownSlot=-1;\n',
-         '        flip(tbDirectBootIova,tbDirectBootStride);directBoot=true;shownSlot=-1;\n'),
+        ('        flip(bootIova,bootStride);\n'
+         '        directBoot=true;\n'
+         '        shownSlot=-1;\n',
+         '        flip(tbDirectBootIova?tbDirectBootIova:bootIova,tbDirectBootStride?tbDirectBootStride:bootStride);\n'
+         '        directBoot=true;\n'
+         '        shownSlot=-1;\n'),
     )
     for before, after in direct_patches:
         if text.count(before) != 1:
@@ -935,12 +942,33 @@ OSDefineOperatorMethods(NativeLegacyDisplay)'''
          '        return view;\n'
          '    }\n'),
         ('            known=&native_adreno_fences_detail?native_adreno_fences_detail(&submitted,&retired,detail):\n'
-         '                (&native_adreno_fences && native_adreno_fences(&submitted,&retired));\n',
+         '                (&native_adreno_fences && native_adreno_fences(&submitted,&retired));\n'
+         '        }\n'
+         '        if(known && !fenceCaptured) {\n'
+         '            if(bothRings){fenceTarget=r0Sub;fenceTarget1=r1Sub;fenceCaptured=true;}\n',
          '            known=&native_adreno_fences_detail?native_adreno_fences_detail(&submitted,&retired,detail):\n'
          '                (&native_adreno_fences && native_adreno_fences(&submitted,&retired));\n'
-         '            if(!known && detail[2]==0 && !fenceCaptured){fenceFor=nullptr;return true;}\n'),
-        ('    void free() override {stopVsync();if(logicalPM){PMstop();logicalPM=false;}primary=false;OSSafeReleaseNULL(bootMapping);native_legacy_parent_free(this);}\n',
-         '    void free() override {stopVsync();tbClearSources();if(logicalPM){PMstop();logicalPM=false;}primary=false;OSSafeReleaseNULL(bootMapping);native_legacy_parent_free(this);}\n'),
+         '        }\n'
+         '        if(!known && (detail[2]==0 || detail[2]==4) && !fenceCaptured){fenceFor=nullptr;return true;}\n'
+         '        if(known && !fenceCaptured) {\n'
+         '            if(bothRings){fenceTarget=r0Sub;fenceTarget1=r1Sub;fenceCaptured=true;}\n'),
+        ('            known=&native_adreno_fences_detail?native_adreno_fences_detail(&submitted,&retired,detail):\n'
+         '                (&native_adreno_fences && native_adreno_fences(&submitted,&retired));\n'
+         '        }\n'
+         '        if(known && !fenceCaptured) {\n'
+         '            if(bothRings) {\n'
+         '                fenceTarget=r0Sub;fenceTarget1=r1Sub;fenceCaptured=true;\n',
+         '            known=&native_adreno_fences_detail?native_adreno_fences_detail(&submitted,&retired,detail):\n'
+         '                (&native_adreno_fences && native_adreno_fences(&submitted,&retired));\n'
+         '        }\n'
+         '        if(!known && (detail[2]==0 || detail[2]==4) && !fenceCaptured){fenceFor=nullptr;return true;}\n'
+         '        if(known && !fenceCaptured) {\n'
+         '            if(bothRings) {\n'
+         '                fenceTarget=r0Sub;fenceTarget1=r1Sub;fenceCaptured=true;\n'),
+        ('    void free() override {\n'
+         '        stopVsync();\n',
+         '    void free() override {\n'
+         '        stopVsync();tbClearSources();\n'),
         ('    void stop(IOService *provider) override {\n'
          '        stopVsync();\n',
          '    void stop(IOService *provider) override {\n'
