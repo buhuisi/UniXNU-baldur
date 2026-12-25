@@ -1124,6 +1124,71 @@ OSDefineOperatorMethods(NativeLegacyDisplay)'''
         if text.count(before) != 1:
             raise SystemExit('NativeLegacyDisplay.cpp perf patch anchor changed: ' + before.split('\n')[0])
         text = text.replace(before, after, 1)
+
+    # Optional weak_import hooks referenced by GopFramebuffer's 4-layer version
+    # but not supplied by this build. amd64e kernel links with chained fixups
+    # cannot leave weak imports unresolved, so bind each to a local no-op stub
+    # and evaluate its address guard as absent (zero). native_ufs pairs stay
+    # weak_import when the macOS profile force-loads libBaldurSourceStorage.a.
+    absent = [
+        'native_legacy_surface_plane_offset',
+        'native_legacy_surface_plane_stride',
+        'native_legacy_surface_plane_width',
+        'native_legacy_surface_plane_height',
+        'native_legacy_surface_plane_element',
+        'native_legacy_surface_plane_size',
+        'native_legacy_surface_copy_value',
+        'native_dpu_query_ubwc_surface',
+        'qcom_dsi_backlight_set_level',
+        'sheng_backlight_set_level',
+        'qcom_dsi_backlight_set_nits',
+    ]
+    absent_declarations = (
+        ('extern "C" bool native_dpu_query_ubwc_surface(uint64_t anchor_pa,uint32_t *out_total_bytes,\n'
+         '    uint32_t *out_pixel_offset,uint32_t *out_pixel_pitch,uint32_t *out_flag_pitch) __attribute__((weak_import));\n',
+         'static bool kBaldurWeakAbsent=false;\n'
+         'static inline bool native_dpu_query_ubwc_surface(uint64_t,uint32_t *,uint32_t *,uint32_t *,uint32_t *) {return false;}\n'),
+        ('extern "C" uint64_t native_legacy_surface_plane_offset(OSObject *,uint32_t) __attribute__((weak_import));\n',
+         'static inline uint64_t native_legacy_surface_plane_offset(OSObject *,uint32_t) {return 0;}\n'),
+        ('extern "C" uint64_t native_legacy_surface_plane_stride(OSObject *,uint32_t) __attribute__((weak_import));\n',
+         'static inline uint64_t native_legacy_surface_plane_stride(OSObject *,uint32_t) {return 0;}\n'),
+        ('extern "C" uint64_t native_legacy_surface_plane_width(OSObject *,uint32_t) __attribute__((weak_import));\n',
+         'static inline uint64_t native_legacy_surface_plane_width(OSObject *,uint32_t) {return 0;}\n'),
+        ('extern "C" uint64_t native_legacy_surface_plane_height(OSObject *,uint32_t) __attribute__((weak_import));\n',
+         'static inline uint64_t native_legacy_surface_plane_height(OSObject *,uint32_t) {return 0;}\n'),
+        ('extern "C" uint64_t native_legacy_surface_plane_element(OSObject *,uint32_t) __attribute__((weak_import));\n',
+         'static inline uint64_t native_legacy_surface_plane_element(OSObject *,uint32_t) {return 0;}\n'),
+        ('extern "C" uint64_t native_legacy_surface_plane_size(OSObject *,uint32_t) __attribute__((weak_import));\n',
+         'static inline uint64_t native_legacy_surface_plane_size(OSObject *,uint32_t) {return 0;}\n'),
+        ('extern "C" OSObject *native_legacy_surface_copy_value(OSObject *,const char *,uint32_t *) __attribute__((weak_import));\n',
+         'static inline OSObject *native_legacy_surface_copy_value(OSObject *,const char *,uint32_t *) {return nullptr;}\n'),
+        ('extern "C" IOReturn qcom_dsi_backlight_set_level(int32_t level_q16) __attribute__((weak_import));\n',
+         'static inline IOReturn qcom_dsi_backlight_set_level(int32_t) {return 0;}\n'),
+        ('extern "C" IOReturn sheng_backlight_set_level(int32_t level_q16) __attribute__((weak_import));\n',
+         'static inline IOReturn sheng_backlight_set_level(int32_t) {return 0;}\n'),
+        ('extern "C" IOReturn qcom_dsi_backlight_set_nits(int32_t nits_q16) __attribute__((weak_import));\n',
+         'static inline IOReturn qcom_dsi_backlight_set_nits(int32_t) {return 0;}\n'),
+    )
+    for before, after in absent_declarations:
+        if text.count(before) != 1:
+            raise SystemExit('NativeLegacyDisplay.cpp weak hook declaration changed: ' + before.split('\n')[0])
+        text = text.replace(before, after, 1)
+    config = Path.cwd().parent / '.config'
+    has_source_storage = config.is_file() and 'libBaldurSourceStorage.a' in config.read_text()
+    if not has_source_storage:
+        ufs_declarations = (
+            ('extern "C" uint32_t native_ufs_dpu_map(unsigned slot,const uint64_t *pages,unsigned count) __attribute__((weak_import));\n',
+             'static inline uint32_t native_ufs_dpu_map(unsigned,const uint64_t *,unsigned) {return 0;}\n'),
+            ('extern "C" volatile uint32_t native_ufs_dpu_state __attribute__((weak_import));\n',
+             'static volatile uint32_t native_ufs_dpu_state __attribute__((unused))=0;\n'),
+        )
+        for before, after in ufs_declarations:
+            if text.count(before) != 1:
+                raise SystemExit('NativeLegacyDisplay.cpp UFS hook declaration changed: ' + before.split('\n')[0])
+            text = text.replace(before, after, 1)
+        absent += ['native_ufs_dpu_map', 'native_ufs_dpu_state']
+    for name in absent:
+        text = text.replace('&' + name, 'kBaldurWeakAbsent')
     return text
 
 
