@@ -5,7 +5,7 @@
 ## 定位与免责声明
 
 - **这是技术研究与 bring-up 记录，不是刷机教程。** 仓库面向参与 UniXNU 移植的开发者和自动化 Agent；不提供逐步刷机指引，也不承诺任何可用性。
-- **当前不可日常使用。** P0 只完成设备仓库骨架与构建配置：`unixnu status` / `defconfig` 解析通过，首次 CI 打包进行中，**尚无任何经实机验证的 iPadOS 27 或 macOS 镜像**。触控、GPU 桌面、音频、Wi-Fi/蓝牙、电源管理等仍为 P1–P4 待办；iPadOS 27 没有软件渲染兜底，桌面点亮依赖尚未验证的 GPU 链路。
+- **当前不可日常使用。** 本 Format 2 设备仓仍处于 P1 打包打通阶段：`unixnu status` / `defconfig` 解析通过，111 条 XNU 补丁链可干净应用，但**本仓尚未产出经实机验证的 iPadOS 27 或 macOS 镜像**。M0–M3 的真机 bring-up 记录（含 macOS 27.3 跑进 `launchd`）来自 `y700g5-macos` 基线，不能直接当作本仓成果；触控、GPU 桌面、音频、Wi-Fi/蓝牙、电源管理等仍为 P1–P4 待办；iPadOS 27 没有软件渲染兜底，桌面点亮依赖尚未验证的 GPU 链路。
 - **不包含、不提供 Apple 固件或系统镜像。** 本仓不含任何 Apple 二进制、IPSW、专有固件或密钥（见 `.gitignore`）；`proprietary-files.txt` 只记录需要从自有设备提取的固件路径与校验值。
 - **风险自负。** 刷机涉及写入分区，可能导致数据丢失、设备变砖、失去保修或无法接收 OTA。作者与贡献者不对任何损坏负责；没有完成离线全量备份前不要动手（见下方「安全红线」）。
 - **如果你的目标只是把 Y700 当成 iPad 日常使用：现在做不到，不建议为此折腾。** 更现实的日常方案是 Linux 桌面路线；本仓是冲着玩、做研究和长期观察的项目。
@@ -17,8 +17,7 @@
 | `ipados-27.0.1-24A446`（默认） | 主线：合并 `UniXNU-wuji` 的 iPadOS 27 支持 | xnu-12377.121.6 / arm64e / 4 KiB 页 | `iPad17,3` / `J820AP`，`chip_id 8142`，`board-id 12` | `baldur_ipados27_defconfig` |
 | `macos-27.3-26C5035r`（`[os_overrides]`） | 保留 `y700g5-macos` 的 M0–M4 桌面 bring-up 路径 | xnu-12377.121.6 / arm64e / 4 KiB 页 | `Mac17,11` / `K114cAP`，`chip_id 0x6050`，`board-id 4` | `baldur_macos_defconfig` |
 
-> 状态：**P0 骨架完成**（2026-12-21），已发布到 GitHub（`main` 分支），`checks` 与 `Device documentation` 工作流通过。
-> `unixnu status` / `defconfig` 对两个 profile 均解析通过；尚未在实机上验证任何镜像，首次 `package` 构建进行中。逐项状态与证据见 [porting.toml](porting.toml)。
+> 状态：**P1 打包打通中**（P0 骨架 2026-12-21 完成）。`unixnu status` / `defconfig` 对两个 profile 均解析通过；`checks` 通过；`Device documentation` 在同步 display 记录后已通过本地校验。`package` 工作流已迭代至 archive-11 / archive-12 真实 XNU 链接阶段（最新 run 仍失败，待定位）。逐项状态与证据见 [porting.toml](porting.toml) 与 [ROADMAP](docs/ROADMAP.md)。
 
 ## 硬件与固件基线（2026-12-20 只读核验）
 
@@ -45,7 +44,7 @@
 - `patches/` — 设备补丁：`xnu/core/0001..0015`（`core/series` 为 macOS override 用）、`xnu/series`（iPadOS 27 用；P1 已 rebase：`0009` 的 `serial_console.c` 段适配 xnu-12377 去掉 `console_mirror` 后的 `_cnputc`，`0011` 因 xnu-12377 重写 `zalloc.c` 而暂时移出，`0004`/`native-smp-secondary` 与上游 `arm64-aff2-mpidr-and-16cpus.patch` 重复已删）、`pre-os/`（macOS override 用）。`mesa/` 与 `adreno-metal/` 已移除：设备仓同名目录会遮蔽上游 `UniXNU/UniXNU` 的 `patches/mesa` 模块（39 个 Turnip/A840 补丁），Mesa 补丁改由上游 main 提供。
 - `scripts/package.sh` — 官方 `examples/device/scripts/package.sh` 打包入口；其余 `scripts/build-baldur-*.py`、`sync-uefi-baldur.py`、`build-uefi.sh`、`probe-device.sh` 等来自 `y700g5-macos`。
 - `tools/ci_audit.py` — 离线仓库审计；`tools/baldur_bootargs.py`、`ci_*.py` 为 `y700g5-macos` 时期 macOS 流水线遗留辅助。
-- `proprietary-files.txt` — 4 个 `gen80200_*` 固件输入清单（SHA-256 待本机提取后回填；固件本体不入库）。
+- `proprietary-files.txt` — 4 个 `gen80200_*` 固件输入清单（SHA-256 已于 2026-12-22 从本机 9008 备份 `vendor_a` 只读提取并回填，见 `scripts/extract-gen80200-firmware.py`；固件本体不入库，本地存于 `.cache/firmware/`）。
 - `unixnu.lock`、`local.toml.example`、`.github/workflows/` — 源 pin、本地覆盖示例、CI。
 - `docs/`、`device/`、`hardware.toml` — `y700g5-macos` 的 M0–M4 技术契约与只读实测基线（历史文档，构建以 `board.toml` 为准）。
 
@@ -92,7 +91,7 @@ CI 见 `.github/workflows/package.yml`（手动触发，`os` 可选 `27` / `maco
 
 - XNU 补丁链已按 xnu-12377.121.6 做 P1 重基：整条 114 → 111 条序列（上游 `patches/` 95 + 上游 `profiles/` 3 + soc 2 + 设备 core 11）在干净的 `ac9718fb` 树上本地逐条 `git apply` 通过；`0011-baldur-zone-map-va.patch` 因 xnu-12377 重写 `zalloc.c`（非 macOS 为 `ZONE_MAP_MAX 8 GiB` / `ZONE_MAP_VA_SIZE 24 GiB`）暂时移出，若 P2 实机启动在 `kmem_range_init` 报 VA 不足再按新布局重写；`0013`–`0015` 仅保留给 macOS override。
 - `[payload.runtime]` 目前 `gpu_addon = false`、`appsync = false`：上游 `build-boot-runtime.py` 的 AppSync 分支需要 owner addon，二者需在 P3 接入 A840 NGPUADD2 addon 时一起打开。
-- `proprietary-files.txt` 4 条哈希待本机提取后填写；`[payload.runtime]` 的 `audio_tool` / `wifi_tool` / `bluetooth_tool` 为 P4 预留注释。
+- `proprietary-files.txt` 4 条 `gen80200_*` 哈希已于 2026-12-22 回填；`[payload.runtime]` 的 `audio_tool` / `wifi_tool` / `bluetooth_tool` 为 P4 预留注释。
 - `scripts/build-uefi.sh` 仍面向 `y700g5-macos` 的 Docker 流程（`upstream/Mu-Silicium`），未接入 Format 2 `unixnu build firmware`。
 - `tools/ci_*.py`、`tools/baldur_bootargs.py` 沿用 `y700g5-macos` 路径假设，P1 再按 Format 2 结构适配或移除。
 
