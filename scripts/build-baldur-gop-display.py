@@ -869,16 +869,18 @@ OSDefineOperatorMethods(NativeLegacyDisplay)'''
          '        __asm__ volatile("dsb sy" ::: "memory");\n'
          '        for(unsigned c=0;c<tbDirectCtlCount;++c) mdp[tbDirectCtlFlush[c]/4u]=tbDirectFlushMask;\n'
          '        __asm__ volatile("dsb sy" ::: "memory");\n'),
-        ('        const uint32_t flush=mdp[kCtlFlush/4];\n'
-         '        bool pending=(flush&0x3)!=0;\n',
-         '        const uint32_t flush=mdp[tbDirectCtlFlush[0]/4u];\n'
-         '        bool pending=(flush&tbDirectFlushMask)!=0;\n'),
+        ('        const uint32_t flush=mdp?mdp[kCtlFlush/4]:0u;\n',
+         '        const uint32_t flush=mdp?mdp[tbDirectCtlFlush[0]/4u]:0u;\n'),
+        ('                pending=(flush&0x3)!=0;\n',
+         '                pending=(flush&tbDirectFlushMask)!=0;\n'),
         ('        flip(bootIova,bootStride);\n'
-         '        directBoot=true;\n'
-         '        shownSlot=-1;\n',
+         '        hasBackendLayout=false;\n'
+         '        shownSlot=-1;\n'
+         '        if(ml) {\n',
          '        flip(tbDirectBootIova?tbDirectBootIova:bootIova,tbDirectBootStride?tbDirectBootStride:bootStride);\n'
-         '        directBoot=true;\n'
-         '        shownSlot=-1;\n'),
+         '        hasBackendLayout=false;\n'
+         '        shownSlot=-1;\n'
+         '        if(ml) {\n'),
     )
     for before, after in direct_patches:
         if text.count(before) != 1:

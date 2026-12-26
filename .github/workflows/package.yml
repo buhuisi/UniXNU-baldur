@@ -287,6 +287,30 @@ jobs:
         working-directory: device
         run: python3 scripts/apply-prelink-reviewed-anchors.py --unixnu ../UniXNU
 
+      - name: prefetch module feeds (retry transient GitHub failures)
+        working-directory: device
+        env:
+          OS_PROFILE: ${{ inputs.os }}
+          GPU_BACKEND: ${{ inputs.gpu_backend }}
+          UNIXNU_ALLOW_MISSING_FIRMWARE: "1"
+        run: |
+          case "$OS_PROFILE" in
+            macos) OS_ARG="macos-27" ;;
+            *) OS_ARG="$OS_PROFILE" ;;
+          esac
+          for attempt in 1 2 3 4 5 6; do
+            if python3 ../UniXNU/unixnu fetch -D "$PWD" --os "$OS_ARG" --gpu-backend "$GPU_BACKEND"; then
+              echo "::notice::module feeds ready (attempt $attempt)"
+              exit 0
+            fi
+            if [ "$attempt" -lt 6 ]; then
+              echo "::warning::unixnu fetch failed (attempt $attempt/6); retrying in $((attempt * 20))s"
+              sleep $((attempt * 20))
+            fi
+          done
+          echo "::error::unixnu fetch failed after 6 attempts"
+          exit 1
+
       - name: package
         working-directory: device
         env:
