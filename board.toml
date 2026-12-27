@@ -127,6 +127,9 @@ ENABLE_SECUREBOOT = "0"
 DEVICE_MODEL = "baldur"
 MEMORY_PROTECTION = "TRUE"
 SHIP_MODE = "FALSE"
+# Phase 2: boot_a embedded payload (BaldurPayloadDxe); Phase 1 would need a
+# prebuilt FAT16 phase1-menu.img that the clean-room pipeline does not carry.
+BALDUR_PHASE = "2"
 BUILDID_STRING = "baldur-ipados27"
 
 [board.hardware]
