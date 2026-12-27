@@ -83,6 +83,12 @@ archives = [
   "build-fileset-release-reference.py --tree . --lto",
 ]
 
+# pl21 display binds by live metaclass name and the board selects no HID driver, so
+# the native kernel intentionally has no absolute original adapter branches. Keep the
+# profile policy's missing/stubbed bounds while omitting its legacy branch requirement.
+[kernel.prelink]
+regression_policy = "device:scripts/prelink-regression-24A446.json"
+
 [firmware]
 baseline = "mu_silicium"
 device = "baldur"
@@ -323,6 +329,10 @@ unixnu = "../UniXNU"
 # kept so the single branch can still produce the macOS bring-up images while
 # iPadOS 27 support is merged (P0-P4).
 # ---------------------------------------------------------------------------
+[os_overrides."macos-27.3-26C5035r"]
+# The base [kernel.prelink] regression_policy covers the 24A446 iPadOS kernelcache only.
+remove = ["kernel.prelink.regression_policy"]
+
 [os_overrides."macos-27.3-26C5035r".components]
 include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot"]
 
