@@ -172,7 +172,6 @@ data_gib = 64
 
 [bootimg]
 dtb = "../device-tree/hardware.dtb"
-dtb_node = [{ path = "/reserved-memory/splash_region", props = [{ name = "label", type = "s", value = "cont_splash_region" }, { name = "reg", type = "x", value = ["0x0", "0xfc800000", "0x0", "0x2b00000"] }] }]
 
 [bootimg.image]
 kernel_compression = "none"
