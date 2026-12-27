@@ -76,7 +76,7 @@ inputs = [
 ]
 configuration = [
   'board.toml [firmware]: config = "baldur", dsc = "Platforms/Lenovo/baldurPkg/baldur.dsc", fd = "Build/baldurPkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd", fd_base = "0xc6900000", fd_size = "0x00300000", boot_partition_max_bytes = 100663296, preflight = ["scripts/sync-uefi-baldur.py"].',
-  '[firmware.defines]: ENABLE_SECUREBOOT = "0", DEVICE_MODEL = "baldur", MEMORY_PROTECTION = "TRUE", SHIP_MODE = "FALSE", BUILDID_STRING = "baldur-ipados27".',
+  '[firmware.defines]: ENABLE_SECUREBOOT = "0", DEVICE_MODEL = "baldur", MEMORY_PROTECTION = "TRUE", SHIP_MODE = "FALSE", BALDUR_PHASE = "2", BUILDID_STRING = "baldur-ipados27".',
   "[firmware] submodules (Common/Mu, Common/Mu_OEM_Sample, Silicium-ACPI, OpensslLib) and packages ({uefi}, {uefi}/Platforms/Lenovo, {tree}/package, {tree}/drivers/DarwinBoot, {edk2}, Qualcomm/Silicium/Silicium-ACPI packages) copied from the verified y700g5 build.",
 ]
 procedure = [
@@ -90,12 +90,14 @@ findings = [
   "The DarwinBoot LZMA patch is still outside the Format 2 tree/patch model; it must be applied to the UniXNU DarwinBoot checkout before a firmware build.",
   "proprietary-files.txt now carries the four TB323FU gen80200_* SHA-256 values (2026-12-22): extracted read-only from the 12-10 9008 backup super -> vendor_a ext4 /firmware with scripts/extract-gen80200-firmware.py, not copied from wuji; the local blobs remain in .cache/firmware/ only.",
   "2026-12-27: the first Format-2 CI firmware build (run 52034441000) failed EDK2 metadata with error 000E because Include/RAW.inc referenced Binaries/baldur/RawFiles/SecParti.cfg and uefipil.cfg unconditionally, while the clean-room CI checkout has no Binaries/baldur (the raw files come from local dumps). All four FREEFORM RAW entries are now gated on USE_CUSTOM_DISPLAY_DRIVER == 1 (default 0 in baldur.dsc), matching the sibling PiPiGaui/UniXNU-baldur overlay; the clean-room FV contains no vendor DXE that consumes these files.",
+  "2026-12-27: run 52037581524 then failed EDK2 metadata on missing baldurPkg/Payload/phase1-menu.img because DSC/FDF defaulted to BALDUR_PHASE=1 while the clean-room bootimg flow appends the payload behind BootShim + FD (Phase 2). board.toml now sets BALDUR_PHASE = \"2\", matching PiPiGaui/UniXNU-baldur, so the FV embeds BaldurPayloadDxe and needs no prebuilt FAT16 menu image.",
+  "2026-12-27: run 52039178217 compiled the Phase-2 FV until BaldurPayloadDxe.c failed -Werror on unused-but-set mEntryFdt; the three dead references were removed to match the sibling PiPiGaui/UniXNU-baldur source (the value is already logged directly from Info->EntryFdt), and a full firmware build is retried.",
 ]
 completion = [
   "Firmware image builds from a clean format-2 checkout, enters UniXNU through BootShim/DarwinBoot, publishes the framebuffer and preserves the documented memory reservations inside the 3 MiB FD window.",
 ]
 limits = [
-  "unixnu build firmware was first exercised in CI on 2026-12-27 (run 52034441000 failed on missing RawFiles; run 52036196147 retries after gating RAW.inc) and has not yet completed a full FD build; scripts/build-uefi.sh still assumes upstream/Mu-Silicium and the y700g5-uefi-builder container.",
+  "unixnu build firmware was first exercised in CI on 2026-12-27 (run 52034441000 failed on missing RawFiles; run 52036196147 retries after gating RAW.inc; run 52037581524 failed on phase1-menu.img before BALDUR_PHASE=2; run 52039178217 died on the mEntryFdt -Werror) and has not yet completed a full FD build; scripts/build-uefi.sh still assumes upstream/Mu-Silicium and the y700g5-uefi-builder container.",
   "The DarwinBoot LZMA patch is not wired as a format-2 patch step.",
   "proprietary-files.txt SHA-256 values are filled (2026-12-22): the four gen80200_* files were extracted read-only from this device's own ZUXOS 2.0.12.088 backup image (super -> vendor_a ext4 /firmware) via scripts/extract-gen80200-firmware.py; the GPU firmware itself is tracked by the gpu area.",
 ]
@@ -105,6 +107,7 @@ next_action = [
 evidence = [
   { kind = "source", reference = "scripts/build-uefi.sh", result = "Docker-based UEFI helper stored as 100755 in git so Unix checkouts can execute it; P1 still needs to wire it to the format-2 firmware flow or retire it." },
   { kind = "source", reference = "firmware/Platforms/Lenovo/baldurPkg/Include/RAW.inc", result = "All four vendor FREEFORM RAW entries gated on USE_CUSTOM_DISPLAY_DRIVER == 1 so the clean-room EDK2 build no longer fails with error 000E on missing Binaries/baldur/RawFiles (2026-12-27)." },
+  { kind = "source", reference = "firmware/Platforms/Lenovo/baldurPkg/Drivers/BaldurPayloadDxe/BaldurPayloadDxe.c", result = "Removed the three dead mEntryFdt references so the Phase-2 DXE compiles under EDK II -Werror; equivalent to the sibling PiPiGaui/UniXNU-baldur source." },
 ]
 
 [[area]]
